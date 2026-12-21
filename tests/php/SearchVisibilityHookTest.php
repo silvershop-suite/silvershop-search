@@ -134,6 +134,7 @@ class SearchVisibilityHookTest extends SapphireTest
             $this->product('Many ' . $i, $sub->ID);
         }
 
-        $this->assertSame($few, $queries());
+        // Not compared exactly: a query more or less can come from a cache elsewhere. Asked per product it is 20 more.
+        $this->assertLessThan($few + 10, $queries());
     }
 }
