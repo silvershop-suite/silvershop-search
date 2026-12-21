@@ -39,4 +39,19 @@ class FacetViewTest extends SapphireTest
         $this->assertStringContainsString('color=8%2C5', FacetView::toggleLink($request, '/search', 'color', '5'));
         $this->assertStringNotContainsString('color=', FacetView::toggleLink($request, '/search', 'color', '8'));
     }
+
+    public function testToggleLinkWritesAListAsTheCommaForm(): void
+    {
+        $request = new HTTPRequest('GET', '/search', ['color' => ['8', '9'], 'q' => 'shirt']);
+
+        $link = FacetView::toggleLink($request, '/search', 'color', '5');
+
+        $this->assertStringContainsString('color=8%2C9%2C5', $link, 'the list becomes one comma var, plus the new value');
+        $this->assertStringContainsString('q=shirt', $link);
+        $this->assertStringContainsString(
+            'color=9',
+            FacetView::toggleLink($request, '/search', 'color', '8'),
+            'removing a value from a list keeps the others'
+        );
+    }
 }

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace SilverShop\Search\Backend;
 
-use SilverShop\Page\Product;
 use SilverShop\Search\Facet\FacetApplier;
+use SilverShop\Search\Query\ProductPrice;
 use SilverShop\Search\Query\SearchQuery;
 use SilverShop\Search\Query\SearchResults;
 use SilverStripe\Core\Config\Configurable;
@@ -15,8 +15,8 @@ use SilverStripe\ORM\DataList;
 /**
  * The default, zero-infrastructure backend: queries the product tables directly and drives the registered facets.
  * Correct and dependency-free, but it does not do typo-tolerance, synonyms, instant-search or relevance ranking —
- * those are what the engine adapters (Algolia/Meilisearch/Typesense/Discoverer) are for. Reads the current Versioned
- * stage, so the storefront (Live) and tests (draft) both work.
+ * those are what the engine adapters (Algolia/Meilisearch/Typesense/Discoverer) are for. Searches only what the
+ * visitor may find ({@see SearchVisibility}: ShowInSearch, the published stage unless they may view drafts, canView()).
  */
 class DbSearchBackend implements SearchBackend
 {
@@ -84,7 +84,7 @@ class DbSearchBackend implements SearchBackend
 
     private function baseList(SearchQuery $query): DataList
     {
-        $list = Product::get();
+        $list = SearchVisibility::products();
 
         if ((bool) self::config()->get('only_purchasable')) {
             $list = $list->filter('AllowPurchase', true);
@@ -107,8 +107,9 @@ class DbSearchBackend implements SearchBackend
     private function applySort(DataList $list, string $sort): DataList
     {
         return match ($sort) {
-            'price_asc' => $list->sort('BasePrice', 'ASC'),
-            'price_desc' => $list->sort('BasePrice', 'DESC'),
+            // The price the customer pays (lowest variation price, else BasePrice), as the price facet filters it.
+            'price_asc' => ProductPrice::sort($list, 'ASC'),
+            'price_desc' => ProductPrice::sort($list, 'DESC'),
             'newest' => $list->sort('Created', 'DESC'),
             'title' => $list->sort('Title', 'ASC'),
             default => $list,

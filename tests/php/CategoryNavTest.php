@@ -88,4 +88,23 @@ class CategoryNavTest extends SapphireTest
         });
         $this->assertContains('price', $names, 'the price facet is offered on the category sidebar');
     }
+
+    public function testSearchFacetsIsBuiltOncePerPage(): void
+    {
+        $category = $this->category();
+
+        $this->withController($category, ['price' => '0-25'], function ($controller): void {
+            $first = $controller->SearchFacets();
+            $again = null;
+            $queries = QueryCounter::count(function () use ($controller, &$again): void {
+                $again = $controller->SearchFacets();
+            });
+            $this->assertSame($first, $again, 'the same sidebar is handed out again');
+            $this->assertSame(0, $queries, 'asking again runs no query');
+        });
+
+        // Another page (owner) gets its own.
+        $other = $this->withController($category, [], fn ($controller) => $controller->SearchFacets());
+        $this->assertNotNull($other);
+    }
 }

@@ -19,3 +19,4 @@ en:
     RESULTS_FOR: 'Results for "{query}"'
     TOTAL: '{count} product(s)'
     EMPTY: 'No products matched your search.'
+    PAGINATION: 'Pagination'

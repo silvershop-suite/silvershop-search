@@ -111,7 +111,7 @@ class FacetApplier
      */
     public static function apply(DataList $base, SearchQuery $query): array
     {
-        $facets = (new FacetRegistry())->all();
+        $facets = array_values((new FacetRegistry())->all());
 
         return [
             'products' => self::applyProducts($base, $query, $facets),
@@ -199,9 +199,9 @@ class FacetApplier
      * the max LastEdited and record count of each, plus the current locale. A few indexed aggregate queries — paid
      * even on a cache hit, but negligible beside the counting pass a hit skips. Deliberately does NOT probe stock,
      * cart or review tables (counting those every request would defeat the cache); {@see $cache_ttl} is their
-     * backstop.
+     * backstop. Also keys {@see \SilverShop\Search\Backend\SearchVisibility}'s cache.
      */
-    private static function catalogueVersion(): string
+    public static function catalogueVersion(): string
     {
         $parts = [];
         foreach ([Product::class, ProductCategory::class] as $class) {
@@ -214,6 +214,7 @@ class FacetApplier
         // tractorcow/silverstripe-fluent (CMS4+) namespaces FluentState under TractorCow; the legacy SilverShop\Fluent
         // name is kept as a fallback for very old installs.
         foreach (['TractorCow\\Fluent\\State\\FluentState', 'SilverStripe\\Fluent\\State\\FluentState'] as $fluentState) {
+            // @phpstan-ignore function.impossibleType (optional module)
             if (class_exists($fluentState)) {
                 $parts[] = 'locale:' . (string) $fluentState::singleton()->getLocale();
                 break;

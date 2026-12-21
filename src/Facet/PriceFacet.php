@@ -4,15 +4,20 @@ declare(strict_types=1);
 
 namespace SilverShop\Search\Facet;
 
+use SilverShop\Search\Query\ListQuery;
+use SilverShop\Search\Query\ProductPrice;
 use SilverShop\Search\Query\SearchQuery;
 use SilverStripe\Core\Config\Configurable;
 use SilverStripe\ORM\DataList;
+use SilverStripe\ORM\DB;
 use SilverStripe\ORM\FieldType\DBField;
 
 /**
- * Intrinsic price-range facet over Product.BasePrice. Buckets are configurable; values are encoded "min-max"
- * ("100-" for an open top bucket). Multiple selected buckets are OR'd. Ships in the search core because price is
- * core catalog data with no owning optional module.
+ * Intrinsic price-range facet over the price a customer pays ({@see ProductPrice}: the lowest variation price for a
+ * product with priced variations, as core's price range shows it, else the product's BasePrice), filtered and counted
+ * in the database. Buckets are configurable; values are encoded "min-max" ("100-" for an open top bucket). Multiple
+ * selected buckets are OR'd. Ships in the search core because price is core catalog data with no owning optional
+ * module. Not applied: currency conversion and selling-price modifiers such as discounts (see {@see ProductPrice}).
  */
 class PriceFacet implements SearchFacet
 {
@@ -47,6 +52,7 @@ class PriceFacet implements SearchFacet
 
     public function apply(DataList $products, array $selected): DataList
     {
+        $price = ProductPrice::expression($products);
         $clauses = [];
         $params = [];
         foreach ($selected as $value) {
@@ -55,10 +61,10 @@ class PriceFacet implements SearchFacet
                 continue;
             }
             if ($max === null) {
-                $clauses[] = '"BasePrice" >= ?';
+                $clauses[] = $price . ' >= ?';
                 $params[] = $min;
             } else {
-                $clauses[] = '("BasePrice" >= ? AND "BasePrice" < ?)';
+                $clauses[] = '(' . $price . ' >= ? AND ' . $price . ' < ?)';
                 $params[] = $min;
                 $params[] = $max;
             }
@@ -68,19 +74,25 @@ class PriceFacet implements SearchFacet
             return $products;
         }
 
-        return $products->where([implode(' OR ', $clauses) => $params]);
+        return $products->where(['(' . implode(' OR ', $clauses) . ')' => $params]);
     }
 
     public function getOptions(DataList $context, SearchQuery $query): array
     {
         $selected = array_map('strval', $query->selected($this->getName()));
-        $options = [];
 
+        $buckets = [];
         foreach ((array) self::config()->get('buckets') as $bucket) {
             $min = (float) ($bucket[0] ?? 0);
             $max = array_key_exists(1, $bucket) && $bucket[1] !== null ? (float) $bucket[1] : null;
+            $buckets[] = [$min, $max];
+        }
+        $counts = $this->countBuckets($context, $buckets);
+
+        $options = [];
+        foreach ($buckets as $i => [$min, $max]) {
             $value = $this->encode($min, $max);
-            $count = (int) $this->applyRange($context, $min, $max)->count();
+            $count = $counts[$i] ?? 0;
             $active = in_array($value, $selected, true);
 
             if ($count === 0 && !$active) {
@@ -98,14 +110,47 @@ class PriceFacet implements SearchFacet
         return $options;
     }
 
-    private function applyRange(DataList $list, float $min, ?float $max): DataList
+    /**
+     * Distinct products per bucket, all buckets in one query: each product's price is worked out once (in a
+     * DISTINCT subquery over the context), then tallied per bucket.
+     *
+     * @param array<int, array{0: float, 1: ?float}> $buckets
+     * @return array<int, int> bucket index => product count
+     */
+    private function countBuckets(DataList $context, array $buckets): array
     {
-        $list = $list->filter('BasePrice:GreaterThanOrEqual', $min);
-        if ($max !== null) {
-            $list = $list->filter('BasePrice:LessThan', $max);
+        if (!$buckets) {
+            return [];
         }
 
-        return $list;
+        $sums = [];
+        $params = [];
+        foreach ($buckets as $i => [$min, $max]) {
+            if ($max === null) {
+                $sums[] = 'SUM(CASE WHEN "p"."Price" >= ? THEN 1 ELSE 0 END) AS "b' . $i . '"';
+                $params[] = $min;
+            } else {
+                $sums[] = 'SUM(CASE WHEN "p"."Price" >= ? AND "p"."Price" < ? THEN 1 ELSE 0 END) AS "b' . $i . '"';
+                $params[] = $min;
+                $params[] = $max;
+            }
+        }
+        [$inner, $innerParams] = ListQuery::sql($context, [
+            'ID' => ListQuery::column($context, 'ID'),
+            'Price' => ProductPrice::expression($context),
+        ], true);
+
+        $row = DB::prepared_query(
+            'SELECT ' . implode(', ', $sums) . ' FROM (' . $inner . ') AS "p"',
+            array_merge($params, $innerParams)
+        )->record();
+
+        $counts = [];
+        foreach (array_keys($buckets) as $i) {
+            $counts[$i] = (int) ($row['b' . $i] ?? 0);
+        }
+
+        return $counts;
     }
 
     private function encode(float $min, ?float $max): string

@@ -5,8 +5,6 @@ namespace SilverShop\Search\Tests;
 use SilverShop\Search\Facet\StockFacet;
 use SilverShop\Search\Query\SearchQuery;
 use SilverStripe\Dev\SapphireTest;
-use SilverStripe\Dev\TestOnly;
-use SilverStripe\ORM\DataObject;
 
 class StockFacetTest extends SapphireTest
 {
@@ -47,28 +45,12 @@ class StockFacetTest extends SapphireTest
         $this->assertTrue($options[0]['active']);
     }
 
-    public function testUnavailableWithoutStockModule(): void
+    public function testAvailableOnlyWithTheStockModule(): void
     {
-        // silvershop/stock is not installed in this module's tests, so core Product lacks hasAvailableStock().
-        $this->assertFalse((new StockFacet())->isAvailable(), 'dormant unless silvershop/stock is present');
-    }
-}
-
-/**
- * A minimal buyable exposing the hasAvailableStock() method silvershop/stock would add, so the facet's own
- * filtering can be exercised without pulling in the stock module.
- */
-class StockFacetTestBuyable extends DataObject implements TestOnly
-{
-    private static $table_name = 'Search_StockFacetTestBuyable';
-
-    private static $db = [
-        'Title' => 'Varchar',
-        'Stocked' => 'Boolean',
-    ];
-
-    public function hasAvailableStock(int $require = 1): bool
-    {
-        return (bool) $this->Stocked;
+        // silvershop/stock adds hasAvailableStock() to Product; without it the facet is dormant.
+        $this->assertSame(
+            class_exists('SilverShop\\Stock\\Extensions\\ProductStockExtension'),
+            (new StockFacet())->isAvailable()
+        );
     }
 }

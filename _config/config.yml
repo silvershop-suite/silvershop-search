@@ -26,6 +26,11 @@ SilverStripe\Core\Injector\Injector:
     factory: SilverStripe\Core\Cache\CacheFactory
     constructor:
       namespace: 'silvershopFacets'
+  # Which products each visitor may not view (see SearchVisibility), cached per stage + visitor + catalogue version.
+  Psr\SimpleCache\CacheInterface.silvershopSearchVisibility:
+    factory: SilverStripe\Core\Cache\CacheFactory
+    constructor:
+      namespace: 'silvershopSearchVisibility'
 
 # Faceted navigation on category pages (filtering is automatic; add $SearchFacets to the category template for a sidebar).
 SilverShop\Page\ProductCategory:

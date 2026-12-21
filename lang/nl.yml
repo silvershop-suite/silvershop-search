@@ -19,3 +19,4 @@ nl:
     RESULTS_FOR: 'Resultaten voor "{query}"'
     TOTAL: '{count} product(en)'
     EMPTY: 'Geen producten gevonden voor je zoekopdracht.'
+    PAGINATION: 'Paginanummers'

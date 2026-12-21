@@ -31,7 +31,10 @@ class SearchPageController extends PageController
         $results = (new BackendRegistry())->getActive()->query($query);
         $this->recordSearch($query, $results->total);
 
-        $paginated = PaginatedList::create($results->hits, $request)->setPageLength($pageLength);
+        // The backend has counted the hits already: hand that total to the pages instead of counting them again.
+        $paginated = PaginatedList::create($results->hits, $request)
+            ->setPageLength($pageLength)
+            ->setTotalItems($results->total);
 
         return $this->customise([
             'Query' => $query->terms,
@@ -57,6 +60,7 @@ class SearchPageController extends PageController
             return;
         }
         $recorder = 'SilverShop\\Analytics\\SearchInsights';
+        // @phpstan-ignore function.impossibleType (optional module)
         if (method_exists($recorder, 'record')) {
             $recorder::record($query->terms, $total);
         }

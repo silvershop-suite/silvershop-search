@@ -19,3 +19,4 @@ de:
     RESULTS_FOR: 'Ergebnisse für „{query}“'
     TOTAL: '{count} Produkt(e)'
     EMPTY: 'Keine Produkte für Ihre Suche gefunden.'
+    PAGINATION: 'Seitennavigation'

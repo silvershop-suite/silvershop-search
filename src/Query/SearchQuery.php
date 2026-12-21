@@ -41,8 +41,9 @@ class SearchQuery
     }
 
     /**
-     * Build a query from request vars: `q` (terms), `sort`, `start` (paging), and one comma-separated var per facet
-     * name (e.g. `?brand=5,8&price=25-50`).
+     * Build a query from request vars: `q` (terms), `sort`, `start` (paging), and the selected values per facet name.
+     * A facet's values may arrive as one comma-separated var (`?brand=5,8`, the form the facet links use) or as a list
+     * (`?brand[]=5&brand[]=8`, what a plain HTML form with checkboxes sends); both, and a mix, give the same selection.
      *
      * @param array<int, string> $facetNames the registered facet names to read values for
      */
@@ -50,22 +51,58 @@ class SearchQuery
     {
         $filters = [];
         foreach ($facetNames as $name) {
-            $raw = $request->getVar($name);
-            if ($raw === null || $raw === '') {
-                continue;
-            }
-            $values = array_values(array_filter(array_map('trim', explode(',', (string) $raw)), 'strlen'));
+            $values = self::values($request->getVar($name));
             if ($values) {
                 $filters[$name] = $values;
             }
         }
 
         return new self(
-            (string) ($request->getVar('q') ?? ''),
+            self::scalar($request->getVar('q')),
             $filters,
-            (string) ($request->getVar('sort') ?? ''),
-            max(0, (int) $request->getVar('start')),
+            self::scalar($request->getVar('sort')),
+            max(0, (int) self::scalar($request->getVar('start'))),
             $length
         );
+    }
+
+    /**
+     * One facet's selected values from a request var: a comma-separated string, a list of strings (each may itself be
+     * comma-separated) or nothing. Trimmed, without empties and duplicates, in the order given.
+     *
+     * @return array<int, string>
+     */
+    public static function values(mixed $raw): array
+    {
+        $parts = [];
+        if (is_array($raw)) {
+            array_walk_recursive($raw, static function (mixed $value) use (&$parts): void {
+                if (is_scalar($value)) {
+                    $parts[] = (string) $value;
+                }
+            });
+        } elseif (is_scalar($raw)) {
+            $parts[] = (string) $raw;
+        }
+
+        $values = [];
+        foreach ($parts as $part) {
+            foreach (explode(',', $part) as $value) {
+                $value = trim($value);
+                if ($value !== '' && !in_array($value, $values, true)) {
+                    $values[] = $value;
+                }
+            }
+        }
+
+        return $values;
+    }
+
+    /**
+     * A single-value var as a string; a list sent for it (`?q[]=x`) counts as not given.
+     */
+    private static function scalar(mixed $raw): string
+    {
+        return is_scalar($raw) ? (string) $raw : '';
     }
 }

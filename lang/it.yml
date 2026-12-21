@@ -19,3 +19,4 @@ it:
     RESULTS_FOR: 'Risultati per "{query}"'
     TOTAL: '{count} prodotto/i'
     EMPTY: 'Nessun prodotto corrisponde alla tua ricerca.'
+    PAGINATION: 'Paginazione'

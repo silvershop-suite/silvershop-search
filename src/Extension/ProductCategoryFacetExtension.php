@@ -26,9 +26,18 @@ class ProductCategoryFacetExtension extends Extension
 {
     /**
      * Guards against re-entrancy: {@see SearchFacets()} calls ProductsShowable() to get the unfiltered base for
-     * counting, which must not itself be narrowed.
+     * counting, which must not itself be narrowed. Runtime state, not configuration (hence not private).
      */
-    private static bool $suspend = false;
+    protected static bool $suspend = false;
+
+    /**
+     * {@see SearchFacets()} per owner, for the rest of the request: templates ask for it more than once, and building it
+     * costs the cache key (a few queries) or the whole counting pass. Keyed by owner because Silverstripe shares one
+     * extension instance between all owners. False: no facets.
+     *
+     * @var \WeakMap<object, ArrayList|false>|null
+     */
+    private ?\WeakMap $facets = null;
 
     /**
      * Narrow the category's product listing by the active facet selections (core model hook). Handles the plain-core
@@ -76,8 +85,20 @@ class ProductCategoryFacetExtension extends Extension
     /**
      * Facet sidebar data for the current category (counts against the whole category, before narrowing). Returns null
      * off a category controller or when there are no facets. Opt-in: reference `$SearchFacets` in the category template.
+     * Built once per page (owner) and request.
      */
     public function SearchFacets(): ?ArrayList
+    {
+        $owner = $this->getOwner();
+        $this->facets ??= new \WeakMap();
+        if (!isset($this->facets[$owner])) {
+            $this->facets[$owner] = $this->buildFacets() ?? false;
+        }
+
+        return $this->facets[$owner] ?: null;
+    }
+
+    private function buildFacets(): ?ArrayList
     {
         $category = $this->owner->hasMethod('data') ? $this->owner->data() : null;
         if (!$category || !$category->hasMethod('ProductsShowable')) {
@@ -85,8 +106,11 @@ class ProductCategoryFacetExtension extends Extension
         }
 
         self::$suspend = true;
-        $base = $category->ProductsShowable();
-        self::$suspend = false;
+        try {
+            $base = $category->ProductsShowable();
+        } finally {
+            self::$suspend = false;
+        }
 
         if (!$base instanceof DataList) {
             return null;

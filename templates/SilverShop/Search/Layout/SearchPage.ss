@@ -1,3 +1,5 @@
+<%-- The colour of a swatch is drawn (an SVG fill), not set in a style attribute: a strict content security policy
+     blocks inline styles. The colour's name is in the link text beside it. --%>
 <div class="silvershop-search">
     <header class="silvershop-search__header">
         <h1>$Title</h1>
@@ -14,7 +16,7 @@
                             <ul class="facet__options">
                                 <% loop $Options %>
                                     <li class="facet__option<% if $Active %> is-active<% end_if %>">
-                                        <a href="$Link" rel="nofollow"><% if $Swatch %><span class="facet__swatch" style="background:$Swatch.ATT"></span> <% end_if %>$Label <span class="facet__count">($Count)</span></a>
+                                        <a href="$Link" rel="nofollow"><% if $Swatch %><svg class="facet__swatch" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="7.5" fill="$Swatch.ATT"/></svg> <% end_if %>$Label <span class="facet__count">($Count)</span></a>
                                     </li>
                                 <% end_loop %>
                             </ul>
@@ -45,7 +47,7 @@
                 </ul>
 
                 <% if $Results.MoreThanOnePage %>
-                    <nav class="pagination" aria-label="Pagination">
+                    <nav class="pagination" aria-label="<%t SilverShop\Search\SearchPage.PAGINATION 'Pagination' %>">
                         <% if $Results.NotFirstPage %><a class="pagination__prev" href="$Results.PrevLink" rel="nofollow">&laquo;</a><% end_if %>
                         <% loop $Results.Pages %>
                             <% if $CurrentBool %>

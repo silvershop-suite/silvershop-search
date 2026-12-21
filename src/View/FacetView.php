@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SilverShop\Search\View;
 
+use SilverShop\Search\Query\SearchQuery;
 use SilverStripe\Control\HTTPRequest;
 use SilverStripe\Model\ArrayData;
 use SilverStripe\Model\List\ArrayList;
@@ -50,15 +51,15 @@ class FacetView
     }
 
     /**
-     * The given base URL with one facet value toggled on/off (OR within a facet), paging reset.
+     * The given base URL with one facet value toggled on/off (OR within a facet), paging reset. The facet's values are
+     * written as one comma-separated var, also when the request sent them as a list.
      */
     public static function toggleLink(HTTPRequest $request, string $baseLink, string $facet, string $value): string
     {
         $vars = self::cleanVars($request);
 
-        $current = isset($vars[$facet])
-            ? array_values(array_filter(array_map('trim', explode(',', (string) $vars[$facet])), 'strlen'))
-            : [];
+        // The current values arrive as a comma list or as a list (`brand[]=5`); the link always uses the comma form.
+        $current = SearchQuery::values($vars[$facet] ?? null);
 
         if (in_array($value, $current, true)) {
             $current = array_values(array_diff($current, [$value]));
